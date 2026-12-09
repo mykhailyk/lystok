@@ -99,7 +99,8 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Problems and fixes found 
 
 ## Building
 
-There are no prebuilt images: Lystok is published as source.
+Prebuilt images are attached to the [GitHub releases](https://github.com/mykhailyk/lystok/releases)
+(`lystok-<version>-koa3.zip` with `INSTALL.txt`). To build them yourself:
 
 1. **AOSP tree.** Lystok builds on an AOSP 8.1.0 tree prepared for the Kindle by
    [Readom](https://github.com/hbyxabc/readom) (Apache-2.0): Readom's `device/amazon/pw3` display
@@ -121,6 +122,8 @@ There are no prebuilt images: Lystok is published as source.
    Amazon kernel source for firmware 5.18.2.1.1.
 
 ## Installing
+
+Easiest: download the release zip and follow its `INSTALL.txt`. From your own build:
 
 1. Back up the whole Kindle user storage.
 2. Copy to `/mnt/us/koa3ct/` on the Kindle: `system.img`, `root.img`, an empty 2 GB ext4

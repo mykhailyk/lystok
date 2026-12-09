@@ -54,4 +54,5 @@ Formats checked with the bundled readers: EPUB, FB2, TXT, PDF, DOCX.
   since. A forced restart (hold the power button ~40 s) always recovers.
 - **Only one device tested.** Other Kindle models and firmware versions are unknown territory.
 - **Build reproducibility.** Building needs the AOSP 8.1 tree with the KOA3 device tree and about
-  150 GB of disk; there are no prebuilt images.
+  150 GB of disk; prebuilt images are in the GitHub releases. The release package was made from
+  the images running on the author's device; a clean install from it has not been tried yet.
