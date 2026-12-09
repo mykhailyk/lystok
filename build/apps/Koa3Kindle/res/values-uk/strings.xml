@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Повернутися до Kindle</string>
+    <string name="confirm">Пауза лишає Android у пам\'яті: Kindle з\'явиться приблизно за 20 секунд, а «Lystok: Start Android» в бібліотеці Kindle так само швидко поверне сюди. «Вимкнути» повністю закриває Android.</string>
+    <string name="about">Lystok %1$s · Android 8.1 на Kindle Oasis 3 · © Yurii Mykhailyk, GPL-3.0</string>
+    <string name="touch_marks">Мітки дотиків</string>
+    <string name="pause">Пауза</string>
+    <string name="power_off">Вимкнути</string>
+    <string name="no">Скасувати</string>
+    <string name="pausing">Повертаюся до Kindle…</string>
+</resources>

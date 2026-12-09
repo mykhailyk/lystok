@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- koa3ct: the screen timeout entry is hidden (the Kindle decides when to sleep) -->
+<resources>
+    <string name="display_dashboard_summary">Wallpaper, font size</string>
+</resources>

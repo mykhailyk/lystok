@@ -1,0 +1,11 @@
+# never commit device data, images, keys or personal settings
+*.img
+*.ko
+*.apk
+*.jks
+kindle/koa3-ssh/allow.txt
+kindle/koa3-ssh/authorized_keys
+kindle/koa3-ssh/dropbearmulti
+logs/
+diagnostics/
+.DS_Store
