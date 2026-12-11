@@ -9,6 +9,7 @@ Third-party reading apps on the E-Ink screen, and the normal Kindle back at any 
   <img src="docs/img/home.png" alt="Android home screen on the Kindle" width="300">
 </p>
 
+- Maintainer: [@mykhailyk](https://github.com/mykhailyk)
 - Version: 0.1.0 (see [CHANGELOG.md](CHANGELOG.md))
 - License: GPL-3.0-or-later ([LICENSE](LICENSE), [THIRD_PARTY.md](THIRD_PARTY.md))
 
@@ -16,6 +17,11 @@ Third-party reading apps on the E-Ink screen, and the normal Kindle back at any 
 > trademarks of Amazon.com, Inc. or its affiliates and are used here only to name the device.
 > This repository contains no Amazon firmware, kernel images, kernel modules or files extracted
 > from Amazon software. Jailbreaking and running third-party software is at your own risk.
+
+> **Experimental, no warranty.** Lystok is a hobby project tested on one device. It is provided
+> "as is", without warranty of any kind (GPL-3.0, sections 15-16). It does not flash anything,
+> but you can still lose data on the Kindle. There is no guaranteed support: issues and pull
+> requests are welcome, answers come when time allows.
 
 ## What it is
 
@@ -146,6 +152,21 @@ To go back: open **Back to Kindle** in Android, or restart the Kindle. To remove
 - Charge first: the launcher refuses to start below ~15 % and stops Android at 10 %.
 - The optional SSH scriptlets open key-only access for one listed IP address; read
   [SECURITY.md](SECURITY.md).
+
+### Security of Android 8.1
+
+Android 8.1 has had no security updates since 2021 and its WebView is version 61 (2017). Use
+Lystok for reading. Do not use it for banking, payments, important accounts or untrusted APKs.
+Android runs as root inside the container and shares the Kindle's network connection, so an app
+you install can reach what the Kindle can reach.
+
+## How it was made
+
+Lystok was built by [@mykhailyk](https://github.com/mykhailyk) with AI coding agents:
+[OpenAI Codex](https://openai.com/codex/) (the KOA3 device tree and the first boot of Android on
+the Kindle) and [Claude Code](https://claude.com/claude-code) by Anthropic (the container
+launcher, memory and power work, E-Ink tuning, packaging and documentation). Every change was run
+and tested on the real device; commits made with an agent name it as a co-author.
 
 ## Credits
 
