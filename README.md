@@ -110,7 +110,7 @@ Prebuilt images are attached to the [GitHub releases](https://github.com/mykhail
 1. **AOSP tree.** Lystok builds on an AOSP 8.1.0 tree prepared for the Kindle by
    [Readom](https://github.com/hbyxabc/readom) (Apache-2.0): Readom's `device/amazon/pw3` display
    stack (EPDC panel, CPU composer) plus a KOA3 device tree (`device/amazon/koa3`), published as
-   the `koa3` branch of [readom-koa3](https://github.com/mykhailyk/readom-koa3). Container-specific framework patches come from
+   the `koa3` branch of [mykhailyk/readom](https://github.com/mykhailyk/readom/tree/koa3). Container-specific framework patches come from
    [redroid-patches](https://github.com/remote-android/redroid-patches) (android-8.1.0_r81).
 2. **Lystok edits.** Run every script in `build/edits/` (Python `*-edits.py`, shell `*-edits.sh`)
    from the AOSP root. `koa3ct-ovl.sh` runs them in an overlay so the base tree stays untouched:
