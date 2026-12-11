@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Back to Kindle</string>
     <string name="confirm">Pause keeps Android in memory: the Kindle comes back in about 20 seconds, and "Lystok: Start Android" in the Kindle library returns here just as fast. Power off closes Android completely.</string>
-    <string name="about">Lystok %1$s · Android 8.1 on the Kindle Oasis 3 · © Yurii Mykhailyk, GPL-3.0</string>
+    <string name="about">Lystok %1$s · Android 8.1 on the Kindle Oasis 3 · GPL-3.0</string>
     <string name="touch_marks">Touch marks</string>
     <string name="pause">Pause</string>
     <string name="power_off">Power off</string>

@@ -9,7 +9,6 @@ Third-party reading apps on the E-Ink screen, and the normal Kindle back at any 
   <img src="docs/img/home.png" alt="Android home screen on the Kindle" width="300">
 </p>
 
-- Author: Yurii Mykhailyk
 - Version: 0.1.0 (see [CHANGELOG.md](CHANGELOG.md))
 - License: GPL-3.0-or-later ([LICENSE](LICENSE), [THIRD_PARTY.md](THIRD_PARTY.md))
 

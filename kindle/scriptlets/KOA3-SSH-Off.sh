@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Name: Lystok: SSH off
-# Author: Yurii Mykhailyk (Lystok, GPL-3.0-or-later)
+# Author: Lystok (GPL-3.0-or-later)
 {
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:$PATH; export PATH
 K=/mnt/us/koa3-ssh

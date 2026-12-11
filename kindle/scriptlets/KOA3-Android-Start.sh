@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Name: Lystok: Start Android
-# Author: Yurii Mykhailyk (Lystok, GPL-3.0-or-later)
+# Author: Lystok (GPL-3.0-or-later)
 # Starts the Android 8.1 container (koa3ct) on the stock Kindle kernel. Nothing is installed or
 # changed on the Kindle system: to return to the normal Kindle, restart the Kindle (Android never
 # starts by itself). Refuses to start on a low battery (koa3ct.sh checks it). Log:

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Name: Lystok: SSH on
-# Author: Yurii Mykhailyk (Lystok, GPL-3.0-or-later)
+# Author: Lystok (GPL-3.0-or-later)
 # Key-only SSH (dropbear) on wlan0:2222 for the Mac listed in koa3-ssh/allow.txt.
 # Adds ONE iptables ACCEPT rule for that IP/port; auto-off after 4 hours or by
 # "Lystok: SSH off" or by Kindle restart. Nothing persistent except the host

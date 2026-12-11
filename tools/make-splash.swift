@@ -41,7 +41,7 @@ func render(_ status: String, _ hint: String, _ file: String) {
     line(ctx, "Android 8.1 for the Kindle Oasis 3", "Georgia", 44, 0.25, 850)
     line(ctx, status, "Georgia-Italic", 56, 0, 1060)
     line(ctx, hint, "Georgia", 34, 0.35, 1140)
-    line(ctx, "v\(version)  ·  by Yurii Mykhailyk  ·  GPL-3.0", "Georgia", 30, 0.4, 1560)
+    line(ctx, "v\(version)  ·  GPL-3.0", "Georgia", 30, 0.4, 1560)
     line(ctx, "Not affiliated with Amazon. Kindle is a trademark of Amazon.com, Inc.", "Georgia", 24, 0.5, 1610)
     let img = ctx.makeImage()!
     let url = URL(fileURLWithPath: outDir).appendingPathComponent(file) as CFURL
