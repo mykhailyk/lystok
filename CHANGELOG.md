@@ -11,4 +11,5 @@ First public version.
 - 400 MB memory cgroup, zram and guards so the Kindle stays responsive.
 - E-Ink defaults: white wallpaper, trimmed Settings and quick settings, Touch marks tile, late
   taps dropped after 1.5 s.
-- Library entries restored after Android stops.
+- Library entries restored after Android stops; full screen refresh when the library is back.
+- APKs copied into `koa3ct/apps/` are installed at the next start (a fresh Android has no store).

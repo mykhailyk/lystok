@@ -133,6 +133,9 @@ Easiest: download the release zip and follow its `INSTALL.txt`. From your own bu
 3. Copy `kindle/scriptlets/KOA3-Android-Start.sh` to `/mnt/us/documents/`.
 4. Charge the Kindle, eject USB, open "Lystok: Start Android" in the library.
 
+Installing apps: copy `.apk` files over USB into `koa3ct/apps/`; they are installed the next time
+Android starts (then moved to `koa3ct/apps/installed/`). Install a browser or Aurora Store first.
+
 To go back: open **Back to Kindle** in Android, or restart the Kindle. To remove Lystok, delete
 `/mnt/us/koa3ct/` and the scriptlet; nothing else on the Kindle is changed.
 

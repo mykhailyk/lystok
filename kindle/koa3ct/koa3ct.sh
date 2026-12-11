@@ -57,6 +57,22 @@ running_jobs() { initctl list 2>/dev/null | awk '$2 ~ /^start\// {print $1}'; }
 # is happening while the screen would otherwise show a frozen Kindle page for a minute
 splash() { [ -f $B/splash-$1.png ] && eips -f -g $B/splash-$1.png >/dev/null 2>&1; }
 
+# APKs copied over USB into koa3ct/apps/ are installed when Android has booted, then moved to
+# koa3ct/apps/installed/ (a fresh Android has no browser or store, and its own storage is not
+# visible over USB). The result of each install is in the log.
+apps_install() {
+    ls $B/apps/*.apk >/dev/null 2>&1 || return 0
+    mkdir -p $B/apps/installed
+    for a in $B/apps/*.apk; do
+        n=$(basename "$a")
+        cat "$a" > /proc/$P/root/data/local/tmp/lystok-install.apk || continue
+        r=$(sh $B/ash.sh "pm install -r /data/local/tmp/lystok-install.apk 2>&1" | tail -1)
+        sh $B/ash.sh "rm -f /data/local/tmp/lystok-install.apk" >/dev/null 2>&1
+        log "apps: $n: $r"
+        case "$r" in Success*) mv "$a" "$B/apps/installed/$n" ;; esac
+    done
+}
+
 kindle_ui_pause() {
     running_jobs > $T/running0
     cat /proc/sys/kernel/core_pattern > $T/core_pattern; echo "|/bin/true" > /proc/sys/kernel/core_pattern
@@ -105,6 +121,9 @@ kindle_ui_resume() {
     lipc-set-prop com.lab126.pillow disableEnablePillow enable 2>/dev/null
     n=0; until lipc-probe com.lab126.KPPMainApp 2>/dev/null | grep -qw go || [ $n -ge 60 ]; do sleep 2; n=$((n+1)); done
     lipc-set-prop com.lab126.appmgrd start "app://com.lab126.KPPMainApp?view=KPP_HOME" 2>/dev/null
+    # the library repaints only what it changes: parts of the Android page or of the stop screen
+    # stayed on the panel (2026-12-11). Flash the whole framebuffer once the library has drawn.
+    ( sleep 4; eips -s w=1264,h=1680 -f ) </dev/null >/dev/null 2>&1 &
     lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
     # the library drops the scriptlets from its catalog while the UI is paused: add them back
     # (again after 20 s and 60 s: right after the resume the scanner may not be ready, 2026-12-09)
@@ -385,7 +404,8 @@ ct_start() {
           if [ -z "$BOOTED" ]; then
               [ "$(nsenter -t $P -m -p /system/bin/getprop sys.boot_completed 2>/dev/null)" = 1 ] && BOOTED=1 && log "boot_completed after $(( $(date +%s) - START )) s" \
                   && { lipc-set-prop com.lab126.powerd preventScreenSaver ${KOA3CT_PREVENT_SS:-0} 2>/dev/null; true; } \
-                  && sh $B/ash.sh "settings put system screen_off_timeout 2147483647; settings put global stay_on_while_plugged_in 7; svc power stayon true; locksettings set-disabled true; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put global activity_manager_constants max_cached_processes=${KOA3CT_MAX_CACHED:-1}; setprop persist.logd.size 262144; setprop pm.dexopt.install extract; pm disable-user com.android.statementservice; pm disable-user com.android.wallpaperbackup; pm disable-user com.android.companiondevicemanager; pm disable-user com.android.htmlviewer; pm disable-user com.android.proxyhandler; setprop dalvik.vm.dex2oat-Xmx 128m; setprop dalvik.vm.dex2oat-Xms 32m; settings put global wifi_on 0; settings get system show_touches | grep -q null && settings put system show_touches 1; input keyevent 224; wm dismiss-keyguard" >/dev/null 2>&1
+                  && sh $B/ash.sh "settings put system screen_off_timeout 2147483647; settings put global stay_on_while_plugged_in 7; svc power stayon true; locksettings set-disabled true; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put global activity_manager_constants max_cached_processes=${KOA3CT_MAX_CACHED:-1}; setprop persist.logd.size 262144; setprop pm.dexopt.install extract; pm disable-user com.android.statementservice; pm disable-user com.android.wallpaperbackup; pm disable-user com.android.companiondevicemanager; pm disable-user com.android.htmlviewer; pm disable-user com.android.proxyhandler; setprop dalvik.vm.dex2oat-Xmx 128m; setprop dalvik.vm.dex2oat-Xms 32m; settings put global wifi_on 0; settings get system show_touches | grep -q null && settings put system show_touches 1; settings get secure sysui_qs_tiles | grep -q null && settings put secure sysui_qs_tiles 'battery,dnd,custom(org.koa3ct.kindle/.TouchMarksTile)'; input keyevent 224; wm dismiss-keyguard" >/dev/null 2>&1 \
+                  && { ( apps_install ) </dev/null >/dev/null 2>&1 & }
               [ -z "$BOOTED" ] && [ $(( $(date +%s) - START )) -gt $WD ] && { log "watchdog: no boot_completed in $WD s, stopping"; ct_stop; break; }
           fi
           sync; sleep 10
