@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-14)
 
 - Auto-rotate by 180 degrees from the accelerometer (the Kindle window manager is paused while
   Android runs); touch input is mirrored in the flipped position. `KOA3CT_AUTOROTATE=0` turns it off.

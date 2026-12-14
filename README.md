@@ -10,7 +10,7 @@ Third-party reading apps on the E-Ink screen, and the normal Kindle back at any 
 </p>
 
 - Maintainer: [@mykhailyk](https://github.com/mykhailyk)
-- Version: 0.1.0 (see [CHANGELOG.md](CHANGELOG.md))
+- Version: 0.2.0 (see [CHANGELOG.md](CHANGELOG.md))
 - License: GPL-3.0-or-later ([LICENSE](LICENSE), [THIRD_PARTY.md](THIRD_PARTY.md))
 
 > Lystok is not affiliated with, endorsed or sponsored by Amazon. "Kindle" and "Kindle Oasis" are
@@ -47,6 +47,9 @@ tested apps, what was achieved and the known problems.
 - Touch, page-turn keys, and the power button: the Kindle sleeps and wakes, Android follows. The
   Kindle sleeps after 10 minutes without touches; a sleep picture is shown (E-Ink keeps it without
   power) and the Android page comes back on wake.
+- The screen turns by 180 degrees with the Kindle (accelerometer), and touches follow it.
+- Installed apps are compiled ahead of time in the background once per system build, and the
+  CPU stays at its top frequency while Android is awake.
 - Network: Android uses the Kindle's own Wi-Fi connection (seen as Ethernet inside Android).
 - Google Play apps through Aurora Store; no Google Play Services.
 - **Back to Kindle** app: *Pause* (Android stays in memory, Kindle UI back in ~20 s, resume in
@@ -120,7 +123,7 @@ Prebuilt images are attached to the [GitHub releases](https://github.com/mykhail
    sudo bash build/edits/koa3ct-chroot-mounts.sh          # once per VM boot
    sudo bash build/edits/koa3ct-ovl.sh 'python3 /build-share/koa3ct-net-edits.py'   # etc.
    sudo bash build/edits/koa3ct-ovl.sh 'bash /build-share/koa3ct-build-cmd.sh'
-   echo 0.1.0 > /build-share/LYSTOK_VERSION
+   echo 0.2.0 > /build-share/LYSTOK_VERSION
    sudo bash build/edits/make-koa3ct-images-vm.sh         # -> system.img, root.img, SHA256SUMS
    ```
 3. **Kernel modules.** `build/kmod/` builds `koa3_binder32.ko` and `koa3_ashmem.ko` against the

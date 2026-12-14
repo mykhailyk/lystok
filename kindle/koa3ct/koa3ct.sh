@@ -107,10 +107,14 @@ apps_install() {
 # Each APK path is checked once (an update gets a new path; without -f an app that is already
 # compiled "speed" returns at once); list in koa3ct/apps/compiled.list. A failure is listed too:
 # dex2oat's 570 s watchdog kills very large apps (Librarius, 2026-12-11) and a retry on every
-# start only burns ten minutes of CPU; such an app keeps running with the JIT.
+# start only burns ten minutes of CPU; such an app keeps running with the JIT. The list belongs to
+# one system build: a new boot image makes every odex stale (kOatBootImageOutOfDate, 2026-12-14),
+# so its first line is the build date and a different date starts the list again.
 apps_compile() {
     [ "${KOA3CT_COMPILE:-1}" = 1 ] || return 0
     mkdir -p $B/apps; touch $B/apps/compiled.list
+    bd="# build $(sh $B/ash.sh "getprop ro.build.date.utc" 2>/dev/null | tr -d '\r')"
+    [ "$(head -1 $B/apps/compiled.list)" = "$bd" ] || { echo "$bd" > $B/apps/compiled.list; log "compile: new system build, apps will be compiled again"; }
     for e in $(sh $B/ash.sh "pm list packages -3 -f" 2>/dev/null | sed -n 's/^package://p' | tr -d '\r'); do
         grep -qxF "$e" $B/apps/compiled.list && continue
         pkg=${e##*=}; t=$(date +%s)

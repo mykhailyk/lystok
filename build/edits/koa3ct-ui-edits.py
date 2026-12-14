@@ -57,6 +57,18 @@ P = [
     ("frameworks/base/core/java/android/provider/Settings.java",
      "                return mArray.get(mIndex);\n            } catch (IOException e) {\n",
      "                return mArray.get(mIndex);\n            } catch (IOException | IllegalStateException e) { // koa3ct\n"),
+    # The root cause: inside system_server the Settings client and SettingsProvider share one
+    # MemoryIntArray object (no parcel in-process), so a client tracker that closes "its" array
+    # closes the provider's backing store, and the next addGenerationData() throws (build 28,
+    # 2026-12-14). Start a fresh backing store when the old one was closed.
+    ("frameworks/base/packages/SettingsProvider/src/com/android/providers/settings/GenerationRegistry.java",
+     "    private MemoryIntArray getBackingStoreLocked() {\n        if (mBackingStore == null) {\n",
+     "    private MemoryIntArray getBackingStoreLocked() {\n"
+     "        if (mBackingStore != null && mBackingStore.isClosed()) { // koa3ct: closed in-process\n"
+     "            mBackingStore = null;\n"
+     "            mKeyToIndexMap.clear();\n"
+     "        }\n"
+     "        if (mBackingStore == null) {\n"),
 ]
 for rel, old, new in P:
     s = open(rel, encoding="utf-8").read()
