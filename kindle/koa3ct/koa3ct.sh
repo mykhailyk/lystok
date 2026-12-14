@@ -41,9 +41,37 @@ zram_size() {   # zram_size <MiB>: resize the Kindle's zram swap (runtime only; 
     used=$(awk '/zram0/{print $4}' /proc/swaps); ma=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
     [ "${ma:-0}" -gt $(( ${used:-0} + 65536 )) ] || { log "zram: not enough free memory to resize (used ${used}k)"; return 0; }
     swapoff /dev/zram0 || { log "zram: swapoff failed"; return 0; }
-    echo 1 > /sys/block/zram0/reset && echo $want > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon /dev/zram0 \
+    # two compression streams: the i.MX7D has two cores (the Kindle leaves one)
+    echo 1 > /sys/block/zram0/reset && { echo 2 > /sys/block/zram0/max_comp_streams; true; } && echo $want > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon /dev/zram0 \
         && log "zram: $(( cur / 1048576 )) -> $1 MiB" || log "zram: resize to $1 MiB failed"
     grep -q zram0 /proc/swaps || { echo $cur > /sys/block/zram0/disksize; mkswap /dev/zram0 >/dev/null; swapon /dev/zram0; }
+}
+
+# CPU: the ondemand governor drops to 792 MHz between touches and ramps up only after the next
+# sample; Android UI work comes in short bursts. While Android is on screen keep the floor at the
+# top step (996 MHz), give the Kindle its own floor back when it sleeps, pauses or stops.
+cpu_fast() {
+    for c in /sys/devices/system/cpu/cpu[0-9]/cpufreq; do
+        [ -f $T/cpufreq.orig ] || cat $c/scaling_min_freq > $T/cpufreq.orig 2>/dev/null
+        echo ${KOA3CT_CPU_MIN:-996000} > $c/scaling_min_freq 2>/dev/null
+    done
+    true
+}
+cpu_save() {
+    [ -f $T/cpufreq.orig ] || return 0
+    for c in /sys/devices/system/cpu/cpu[0-9]/cpufreq; do cat $T/cpufreq.orig > $c/scaling_min_freq 2>/dev/null; done
+}
+
+# Wi-Fi after wake: with the Kindle UI paused nobody asks the connection manager to reconnect,
+# and once the Kindle came back from sleep without Wi-Fi (2026-12-09). 20 s after a wake, if wifid
+# is not CONNECTED, ask cmd for the connection like the Kindle UI does.
+wifi_check() {
+    ( sleep 20; [ -f $T/asleep ] && exit 0
+      st=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
+      [ "$st" = CONNECTED ] && exit 0
+      log "wifi: $st after wake, reconnecting"
+      lipc-set-prop com.lab126.cmd ensureConnection wifi 2>/dev/null
+      sleep 30; log "wifi: $(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)" ) </dev/null >/dev/null 2>&1 &
 }
 
 ssh_perms_guard() {
@@ -70,6 +98,25 @@ apps_install() {
         sh $B/ash.sh "rm -f /data/local/tmp/lystok-install.apk" >/dev/null 2>&1
         log "apps: $n: $r"
         case "$r" in Success*) mv "$a" "$B/apps/installed/$n" ;; esac
+    done
+}
+
+# Ahead-of-time compile user apps (filter "speed"). Installs only extract the code and the
+# background dexopt job needs an idle maintenance window the Kindle never gives, so reading apps
+# ran interpreted/JIT (empty profiles; ReadEra: 12 -> 33 MB of native code, 81 s, 2026-12-11).
+# Each APK path is checked once (an update gets a new path; without -f an app that is already
+# compiled "speed" returns at once); list in koa3ct/apps/compiled.list. A failure is listed too:
+# dex2oat's 570 s watchdog kills very large apps (Librarius, 2026-12-11) and a retry on every
+# start only burns ten minutes of CPU; such an app keeps running with the JIT.
+apps_compile() {
+    [ "${KOA3CT_COMPILE:-1}" = 1 ] || return 0
+    mkdir -p $B/apps; touch $B/apps/compiled.list
+    for e in $(sh $B/ash.sh "pm list packages -3 -f" 2>/dev/null | sed -n 's/^package://p' | tr -d '\r'); do
+        grep -qxF "$e" $B/apps/compiled.list && continue
+        pkg=${e##*=}; t=$(date +%s)
+        r=$(sh $B/ash.sh "cmd package compile -m speed $pkg 2>&1" | tail -1)
+        log "compile: $pkg: $r ($(( $(date +%s) - t )) s)"
+        case "$r" in Success*|Failure*) echo "$e" >> $B/apps/compiled.list ;; esac
     done
 }
 
@@ -166,6 +213,7 @@ ct_pause() {    # "pause": Android stays in memory, stopped; the Kindle UI comes
     cat /sys/class/power_supply/max77796-charger/online > $T/frozen 2>/dev/null || : > $T/frozen
     n=0; for p in $(ct_pids $P); do kill -STOP $p 2>/dev/null && n=$((n+1)); done
     log "android paused ($n processes stopped)"
+    cpu_save
     kindle_ui_resume
     # the user store is still in use by the paused Android: keep volumd (USB drive mode) stopped;
     # the USB watcher stops Android completely if a cable is plugged in
@@ -176,7 +224,7 @@ ct_resume() {
     [ -f $T/frozen ] || return 0
     kindle_ui_pause
     for p in $(ct_pids $P); do kill -CONT $p 2>/dev/null; done
-    rm -f $T/frozen
+    rm -f $T/frozen; cpu_fast
     sleep 1; sf_no_rt
     sh $B/ash.sh "input keyevent 224; wm dismiss-keyguard" >/dev/null 2>&1
     lipc-set-prop com.lab126.powerd preventScreenSaver ${KOA3CT_PREVENT_SS:-0} 2>/dev/null
@@ -307,11 +355,45 @@ ct_start() {
           kill -0 $P 2>/dev/null || break
           [ -f $T/frozen ] && continue
           case "$ev" in
-              goingToScreenSaver) sh $B/ash.sh "input keyevent 223" >/dev/null 2>&1; log "power: kindle screensaver -> android sleep"; ss_show ;;
-              outOfScreenSaver) ss_hide; sh $B/ash.sh "input keyevent 224" >/dev/null 2>&1; sleep 1; sf_no_rt; log "power: kindle awake -> android wakeup" ;;
+              goingToScreenSaver) sh $B/ash.sh "input keyevent 223" >/dev/null 2>&1; log "power: kindle screensaver -> android sleep"; : > $T/asleep; cpu_save; ss_show ;;
+              outOfScreenSaver) rm -f $T/asleep; cpu_fast; wifi_check; ss_hide; sh $B/ash.sh "input keyevent 224" >/dev/null 2>&1; sleep 1; sf_no_rt; log "power: kindle awake -> android wakeup" ;;
           esac
       done ) > /dev/null 2>&1 &
     echo $! > $T/powerbridge.pid
+    # auto-rotate 180 degrees: the Oasis is held with the page keys on either side. The Kindle
+    # window manager (paused here) normally flips the framebuffer (fb0/rotate 0 or 2) from the
+    # bma2x2 accelerometer. Do the same, and tell Android to mirror touch input
+    # (sys.koa3.touch_flip, koa3ct-input-edits.py) when the fb is not at the rotation the touch
+    # controller matches (KOA3CT_TOUCH_ROT, 0). The cyttsp5 driver does not follow fb0/rotate
+    # (tested 2026-12-11: fb 0 + flip 0 correct, fb 2 + flip 0 mirrored, fb 0 + flip 1 mirrored).
+    # KOA3CT_TOUCH_FLIP=0 disables the mirroring. Android's own rotation is
+    # not used: apps that lock portrait force it back to 0 (2026-12-11). Gravity on +Y = rotation 0,
+    # -Y = 2; flat or sideways = no change. KOA3CT_AUTOROTATE=0 turns it off.
+    ( TR=${KOA3CT_TOUCH_ROT:-0}; TF=${KOA3CT_TOUCH_FLIP:-1}; CUR=$(cat /sys/class/graphics/fb0/rotate 2>/dev/null || echo 0)
+      echo $CUR > $T/rotate0; SYNC=0
+      while kill -0 $P 2>/dev/null; do
+          if [ -f $T/booted ] && [ $SYNC = 0 ]; then
+              [ "$TF" = 1 ] && [ "$CUR" != "$TR" ] && F=1 || F=0
+              sh $B/ash.sh "setprop sys.koa3.touch_flip $F" >/dev/null 2>&1 && SYNC=1
+              log "rotate: start at fb rotate $CUR, touch flip $F"
+          fi
+          if [ "${KOA3CT_AUTOROTATE:-1}" = 1 ] && [ $SYNC = 1 ] && [ ! -f $T/frozen ] && [ ! -f $T/asleep ]; then
+              set -- $(cat /sys/class/input/input6/value 2>/dev/null) 0 0
+              x=${1#-}; y=$2; ay=${y#-}
+              if [ "$ay" -gt 600 ] 2>/dev/null && [ "$ay" -gt $((x * 2)) ]; then
+                  [ "$y" -gt 0 ] && A=0 || A=2
+                  if [ "$A" != "$CUR" ]; then
+                      [ "$TF" = 1 ] && [ "$A" != "$TR" ] && F=1 || F=0
+                      sh $B/ash.sh "setprop sys.koa3.touch_flip $F" >/dev/null 2>&1
+                      echo $A > /sys/class/graphics/fb0/rotate && CUR=$A
+                      eips -s w=1264,h=1680 -f >/dev/null 2>&1
+                      log "rotate: fb rotate $A, touch flip $F (y=$y)"
+                  fi
+              fi
+          fi
+          sleep 1
+      done ) </dev/null >/dev/null 2>&1 &
+    echo $! > $T/rotate.pid
     # emergency guard (2 s): a crash loop can fork thousands of processes and eat all swap in a
     # minute (run 7: crash_dump storm, Kindle hung). Kill the container before the Kindle suffers.
     ( while kill -0 $P 2>/dev/null; do
@@ -402,10 +484,10 @@ ct_start() {
           fi
           # watchdog: no boot_completed after $WD s -> stop and give the Kindle back
           if [ -z "$BOOTED" ]; then
-              [ "$(nsenter -t $P -m -p /system/bin/getprop sys.boot_completed 2>/dev/null)" = 1 ] && BOOTED=1 && log "boot_completed after $(( $(date +%s) - START )) s" \
+              [ "$(nsenter -t $P -m -p /system/bin/getprop sys.boot_completed 2>/dev/null)" = 1 ] && BOOTED=1 && : > $T/booted && cpu_fast && log "boot_completed after $(( $(date +%s) - START )) s" \
                   && { lipc-set-prop com.lab126.powerd preventScreenSaver ${KOA3CT_PREVENT_SS:-0} 2>/dev/null; true; } \
-                  && sh $B/ash.sh "settings put system screen_off_timeout 2147483647; settings put global stay_on_while_plugged_in 7; svc power stayon true; locksettings set-disabled true; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put global activity_manager_constants max_cached_processes=${KOA3CT_MAX_CACHED:-1}; setprop persist.logd.size 262144; setprop pm.dexopt.install extract; pm disable-user com.android.statementservice; pm disable-user com.android.wallpaperbackup; pm disable-user com.android.companiondevicemanager; pm disable-user com.android.htmlviewer; pm disable-user com.android.proxyhandler; setprop dalvik.vm.dex2oat-Xmx 128m; setprop dalvik.vm.dex2oat-Xms 32m; settings put global wifi_on 0; settings get system show_touches | grep -q null && settings put system show_touches 1; settings get secure sysui_qs_tiles | grep -q null && settings put secure sysui_qs_tiles 'battery,dnd,custom(org.koa3ct.kindle/.TouchMarksTile)'; input keyevent 224; wm dismiss-keyguard" >/dev/null 2>&1 \
-                  && { ( apps_install ) </dev/null >/dev/null 2>&1 & }
+                  && sh $B/ash.sh "settings put system screen_off_timeout 2147483647; settings put global stay_on_while_plugged_in 7; svc power stayon true; locksettings set-disabled true; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put global activity_manager_constants max_cached_processes=${KOA3CT_MAX_CACHED:-1}; setprop persist.logd.size 262144; setprop pm.dexopt.install extract; pm disable-user com.android.statementservice; pm disable-user com.android.wallpaperbackup; pm disable-user com.android.companiondevicemanager; pm disable-user com.android.htmlviewer; pm disable-user com.android.proxyhandler; setprop dalvik.vm.dex2oat-Xmx 128m; setprop dalvik.vm.dex2oat-Xms 32m; settings put global wifi_on 0; settings get system show_touches | grep -q null && settings put system show_touches 1; settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings get secure sysui_qs_tiles | grep -q null && settings put secure sysui_qs_tiles 'battery,dnd,custom(org.koa3ct.kindle/.TouchMarksTile)'; input keyevent 224; wm dismiss-keyguard" >/dev/null 2>&1 \
+                  && { ( apps_install; apps_compile ) </dev/null >/dev/null 2>&1 & }
               [ -z "$BOOTED" ] && [ $(( $(date +%s) - START )) -gt $WD ] && { log "watchdog: no boot_completed in $WD s, stopping"; ct_stop; break; }
           fi
           sync; sleep 10
@@ -429,6 +511,7 @@ ct_stop() {
     [ -f $T/frozen ] || splash stop
     BP=$(cat $T/powerbridge.pid 2>/dev/null); [ -n "$BP" ] && { pkill -P $BP 2>/dev/null; kill $BP 2>/dev/null; }
     rm -f $T/powerbridge.pid
+    RP=$(cat $T/rotate.pid 2>/dev/null); [ -n "$RP" ] && kill $RP 2>/dev/null; rm -f $T/rotate.pid $T/rotate0 $T/booted $T/asleep
     echo 0 > /sys/class/graphics/fb0/blank 2>/dev/null    # never leave the panel blanked by Android
     sleep 2
     loops_free
@@ -438,6 +521,7 @@ ct_stop() {
     else kindle_ui_resume; fi
     grep -q "^$B/swap.img " /proc/swaps && { swapoff $B/swap.img 2>/dev/null && log "swap file off" || log "swap file busy, left on"; }
     zram_size 128
+    cpu_save; rm -f $T/cpufreq.orig
     [ -f $T/vm.orig ] && { read mf pc < $T/vm.orig; echo $mf > /proc/sys/vm/min_free_kbytes; echo $pc > /proc/sys/vm/page-cluster; rm -f $T/vm.orig; }
     losetup -a 2>/dev/null | grep -q koa3ct && log "WARNING: koa3ct loop still attached: $(losetup -a | grep koa3ct)"
     find /sys/fs/cgroup/memory/koa3ct -depth -type d 2>/dev/null | while read -r d; do rmdir "$d" 2>/dev/null; done

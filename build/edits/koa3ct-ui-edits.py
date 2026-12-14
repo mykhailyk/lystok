@@ -34,7 +34,29 @@ P = [
      "                // panel (Yakaboo covers: 150 -> 240+ MB); Skia keeps ARGB_8888 for images with alpha.\n"
      "                opts.inPreferredConfig = Bitmap.Config.RGB_565;\n"
      "            }\n"),
-    # Not Bitmap.copy(HARDWARE): system_server needs real HARDWARE bitmaps (getGraphicBuffer abort).
+    # Bitmap.copy(HARDWARE) in app processes only (Launcher3 ShadowDrawable crashed, 2026-12-11):
+    # system_server needs real HARDWARE bitmaps (getGraphicBuffer abort, build 13).
+    ("frameworks/base/graphics/java/android/graphics/Bitmap.java",
+     "            throw new IllegalArgumentException(\"Hardware bitmaps are always immutable\");\n"
+     "        }\n"
+     "        noteHardwareBitmapSlowCall();\n"
+     "        Bitmap b = nativeCopy(mNativePtr, config.nativeInt, isMutable);\n",
+     "            throw new IllegalArgumentException(\"Hardware bitmaps are always immutable\");\n"
+     "        }\n"
+     "        if (config == Config.HARDWARE\n"
+     "                && android.os.Process.myUid() >= android.os.Process.FIRST_APPLICATION_UID\n"
+     "                && !android.os.SystemProperties.getBoolean(\"persist.koa3.hwui\", false)) {\n"
+     "            config = Config.ARGB_8888; // koa3ct: software rendering cannot draw HARDWARE bitmaps\n"
+     "        }\n"
+     "        noteHardwareBitmapSlowCall();\n"
+     "        Bitmap b = nativeCopy(mNativePtr, config.nativeInt, isMutable);\n"),
+    # Every start system_server died once in ActivityManager (handleApplicationWtf ->
+    # Settings.Global.getInt -> MemoryIntArray "cannot interact with a closed instance"), costing
+    # a restart of ~20 s (2026-12-11/14). A closed generation array is treated like an I/O error:
+    # the error handler drops the tracker and the value is read from the provider.
+    ("frameworks/base/core/java/android/provider/Settings.java",
+     "                return mArray.get(mIndex);\n            } catch (IOException e) {\n",
+     "                return mArray.get(mIndex);\n            } catch (IOException | IllegalStateException e) { // koa3ct\n"),
 ]
 for rel, old, new in P:
     s = open(rel, encoding="utf-8").read()

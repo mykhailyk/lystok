@@ -11,6 +11,7 @@
 import sys
 
 ID = "frameworks/native/services/inputflinger/InputDispatcher.cpp"
+IR = "frameworks/native/services/inputflinger/InputReader.cpp"
 CM = "frameworks/base/packages/SettingsLib/src/com/android/settingslib/drawer/CategoryManager.java"
 EDITS = [
     (ID, "#include <log/log.h>\n", "#include <log/log.h>\n#include <cutils/properties.h>  // koa3ct\n"),
@@ -37,6 +38,30 @@ EDITS = [
      "                }\n"
      "            }\n"
      "        }\n"),
+    # Touch flip: when the Oasis is turned around, the launcher (koa3ct.sh) flips the framebuffer
+    # 180 degrees like the Kindle window manager does and sets sys.koa3.touch_flip=1; the touch
+    # controller has no flip of its own, so the raw coordinates are mirrored here. Android's own
+    # rotation is not used: apps that lock portrait force rotation 0.
+    (IR, "#include <log/log.h>\n",
+     "#include <log/log.h>\n#include <cutils/properties.h>  // koa3ct\n"),
+    (IR,
+     "void TouchInputMapper::cookPointerData() {\n"
+     "    uint32_t currentPointerCount = mCurrentRawState.rawPointerData.pointerCount;\n",
+     "// koa3ct: 180-degree touch flip that follows the Kindle's framebuffer rotation (koa3ct-input-edits.py)\n"
+     "static bool koa3TouchFlip() {\n"
+     "    char v[PROPERTY_VALUE_MAX];\n"
+     "    property_get(\"sys.koa3.touch_flip\", v, \"0\");\n"
+     "    return v[0] == '1';\n"
+     "}\n\n"
+     "void TouchInputMapper::cookPointerData() {\n"
+     "    uint32_t currentPointerCount = mCurrentRawState.rawPointerData.pointerCount;\n"
+     "    if (koa3TouchFlip()) {\n"
+     "        for (uint32_t i = 0; i < currentPointerCount; i++) {\n"
+     "            RawPointerData::Pointer& p = mCurrentRawState.rawPointerData.pointers[i];\n"
+     "            p.x = mRawPointerAxes.x.maxValue + mRawPointerAxes.x.minValue - p.x;\n"
+     "            p.y = mRawPointerAxes.y.maxValue + mRawPointerAxes.y.minValue - p.y;\n"
+     "        }\n"
+     "    }\n"),
 ]
 for rel, old, new in EDITS:
     s = open(rel, encoding="utf-8").read()

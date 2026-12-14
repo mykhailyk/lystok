@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Auto-rotate by 180 degrees from the accelerometer (the Kindle window manager is paused while
+  Android runs); touch input is mirrored in the flipped position. `KOA3CT_AUTOROTATE=0` turns it off.
+- Installed apps are compiled ahead of time once (`speed`); apps too big for dex2oat's 10-minute
+  watchdog keep the JIT and are not retried.
+- CPU minimum raised to the top frequency while Android is awake, restored on sleep and stop.
+- Wi-Fi is reconnected 20 s after wake if the Kindle dropped it; zram uses two streams.
+- Apps that ask for hardware bitmaps no longer crash (Launcher3 shadows).
+- system_server no longer dies once at every start (closed settings generation array).
+
 ## 0.1.0 (2026-12-09)
 
 First public version.
